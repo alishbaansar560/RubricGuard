@@ -1,0 +1,138 @@
+{
+  "rubric": {
+    "title": "Digital Transformation in Supply Chain Management - Report",
+    "criteria": [
+      {
+        "id": "C1",
+        "text": "Report begins with a title and the author's name and student ID.",
+        "category": "format",
+        "priority": "must"
+      },
+      {
+        "id": "C2",
+        "text": "Includes an Introduction that states the purpose of the report.",
+        "category": "content",
+        "priority": "must"
+      },
+      {
+        "id": "C3",
+        "text": "Discusses at least two digital technologies.",
+        "category": "content",
+        "priority": "must"
+      },
+      {
+        "id": "C4",
+        "text": "Includes at least one real-world company example showing a technology in use.",
+        "category": "content",
+        "priority": "must"
+      },
+      {
+        "id": "C5",
+        "text": "Includes a section on the challenges or risks of digital transformation.",
+        "category": "content",
+        "priority": "must"
+      },
+      {
+        "id": "C6",
+        "text": "Finishes with a Conclusion that summarises findings and gives one recommendation.",
+        "category": "content",
+        "priority": "must"
+      },
+      {
+        "id": "C7",
+        "text": "Provides a References section listing at least five sources.",
+        "category": "submission",
+        "priority": "must"
+      },
+      {
+        "id": "C8",
+        "text": "Report is at least 800 words long.",
+        "category": "format",
+        "priority": "must"
+      },
+      {
+        "id": "C9",
+        "text": "Uses a formal academic tone and numbered section headings.",
+        "category": "format",
+        "priority": "should"
+      }
+    ]
+  },
+  "verdicts": [
+    {
+      "criterion_id": "C1",
+      "status": "met",
+      "evidence": "Author: Ayesha Khan (Student ID 2024-1187)",
+      "evidence_verified": true,
+      "reason": "The title appears at the top, followed by the author's name and student ID.",
+      "fix": null
+    },
+    {
+      "criterion_id": "C2",
+      "status": "met",
+      "evidence": "The purpose of the report is to explain how companies use technology to improve visibility, reduce costs and respond faster to disruption.",
+      "evidence_verified": true,
+      "reason": "The Introduction clearly states the purpose of the report.",
+      "fix": null
+    },
+    {
+      "criterion_id": "C3",
+      "status": "met",
+      "evidence": "The first technology discussed is the Internet of Things (IoT).",
+      "evidence_verified": true,
+      "reason": "IoT, AI demand forecasting and blockchain are all discussed.",
+      "fix": null
+    },
+    {
+      "criterion_id": "C4",
+      "status": "met",
+      "evidence": "Walmart has used a blockchain-based food traceability system with IBM to follow products through its supply chain.",
+      "evidence_verified": true,
+      "reason": "Walmart's food traceability system is described as a real-world example.",
+      "fix": null
+    },
+    {
+      "criterion_id": "C5",
+      "status": "met",
+      "evidence": "Implementation costs can be high, especially for small suppliers who cannot afford sensors or new software.",
+      "evidence_verified": true,
+      "reason": "A dedicated section covers cost, security and training challenges.",
+      "fix": null
+    },
+    {
+      "criterion_id": "C6",
+      "status": "missing",
+      "evidence": null,
+      "evidence_verified": false,
+      "reason": "The report ends after the Challenges and Risks section. There is no Conclusion.",
+      "fix": "Add a Conclusion section that summarises your main findings and gives one clear recommendation."
+    },
+    {
+      "criterion_id": "C7",
+      "status": "missing",
+      "evidence": null,
+      "evidence_verified": false,
+      "reason": "No References section or list of sources was found.",
+      "fix": "Add a References section listing at least five sources, and cite them in the text."
+    },
+    {
+      "criterion_id": "C8",
+      "status": "missing",
+      "evidence": null,
+      "evidence_verified": false,
+      "reason": "The report is far below the 800-word minimum (about 250 words).",
+      "fix": "Expand each section with more explanation and detail until the report reaches at least 800 words."
+    },
+    {
+      "criterion_id": "C9",
+      "status": "partial",
+      "evidence": "4. Challenges and Risks",
+      "evidence_verified": true,
+      "reason": "Headings are numbered and the tone is formal, but section numbering is not carried through to a Conclusion or References.",
+      "fix": "Add the missing numbered sections so the heading structure is complete."
+    }
+  ],
+  "met": 5,
+  "partial": 1,
+  "missing": 3
+}

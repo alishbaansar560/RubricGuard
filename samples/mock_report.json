@@ -1,0 +1,124 @@
+{
+  "rubric": {
+    "title": "CS-102 Lab 4 - Student Grade Calculator",
+    "criteria": [
+      {
+        "id": "C1",
+        "text": "Defines calculate_average(grades) that returns the mean of a list of numbers.",
+        "category": "technical",
+        "priority": "must"
+      },
+      {
+        "id": "C2",
+        "text": "Defines letter_grade(average) with the A/B/C/D/F boundaries.",
+        "category": "technical",
+        "priority": "must"
+      },
+      {
+        "id": "C3",
+        "text": "Asks the user to enter grades one at a time until they type 'done'.",
+        "category": "technical",
+        "priority": "must"
+      },
+      {
+        "id": "C4",
+        "text": "Validates input: rejects non-numeric text and numbers outside 0-100.",
+        "category": "technical",
+        "priority": "must"
+      },
+      {
+        "id": "C5",
+        "text": "Every function has a docstring.",
+        "category": "format",
+        "priority": "must"
+      },
+      {
+        "id": "C6",
+        "text": "Uses a main() function and the __main__ guard.",
+        "category": "technical",
+        "priority": "should"
+      },
+      {
+        "id": "C7",
+        "text": "Prints the average to two decimal places and the letter grade.",
+        "category": "content",
+        "priority": "must"
+      },
+      {
+        "id": "C8",
+        "text": "Submits a README.md explaining how to run the program.",
+        "category": "submission",
+        "priority": "should"
+      }
+    ]
+  },
+  "verdicts": [
+    {
+      "criterion_id": "C1",
+      "status": "met",
+      "evidence": "def calculate_average(grades):",
+      "evidence_verified": true,
+      "reason": "The function exists and returns the total divided by the number of grades.",
+      "fix": null
+    },
+    {
+      "criterion_id": "C2",
+      "status": "met",
+      "evidence": "def letter_grade(average):",
+      "evidence_verified": true,
+      "reason": "All five grade boundaries are implemented.",
+      "fix": null
+    },
+    {
+      "criterion_id": "C3",
+      "status": "met",
+      "evidence": "entry = input(\"Enter a grade (or 'done'): \")",
+      "evidence_verified": true,
+      "reason": "A loop reads grades until the user types done.",
+      "fix": null
+    },
+    {
+      "criterion_id": "C4",
+      "status": "missing",
+      "evidence": null,
+      "evidence_verified": false,
+      "reason": "Input is converted with float() but never checked. Text crashes the program and values outside 0-100 are accepted.",
+      "fix": "Wrap the conversion in try/except and reject values outside 0-100, then ask again."
+    },
+    {
+      "criterion_id": "C5",
+      "status": "partial",
+      "evidence": "\"\"\"Run the grade calculator.\"\"\"",
+      "evidence_verified": true,
+      "reason": "Only main() has a docstring. calculate_average() and letter_grade() have none.",
+      "fix": "Add a docstring to calculate_average() and letter_grade()."
+    },
+    {
+      "criterion_id": "C6",
+      "status": "met",
+      "evidence": "if __name__ == \"__main__\":",
+      "evidence_verified": true,
+      "reason": "main() is defined and called inside the guard.",
+      "fix": null
+    },
+    {
+      "criterion_id": "C7",
+      "status": "partial",
+      "evidence": "print(\"Average: {:.2f}\".format(avg))",
+      "evidence_verified": false,
+      "reason": "The average and letter grade appear to be printed, but the quoted line could not be found in the submission, so this result was downgraded.",
+      "fix": "Check that the average is printed to two decimal places and the letter grade is printed afterwards."
+    },
+    {
+      "criterion_id": "C8",
+      "status": "missing",
+      "evidence": null,
+      "evidence_verified": false,
+      "reason": "No README or run instructions were submitted.",
+      "fix": "Add a README.md that explains how to run the program."
+    }
+  ],
+  "met": 4,
+  "partial": 2,
+  "missing": 2
+}
