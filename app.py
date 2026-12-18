@@ -130,7 +130,8 @@ def _load_demo() -> None:
         )
         return
     try:
-        report = Report.model_validate_json(SAMPLE_PATH.read_text(encoding="utf-8"))
+        # utf-8-sig tolerates a byte-order mark, which Windows PowerShell adds.
+        report = Report.model_validate_json(SAMPLE_PATH.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         st.error("The demo sample could not be read. Run a live check instead.")
         return
