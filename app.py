@@ -38,7 +38,7 @@ def _input_section(title: str, key: str) -> Any:
 
     Returns an UploadedFile, a string, or None.
     """
-    st.markdown(f"#### {title}")
+    st.subheader(title, anchor=False)
     mode = st.radio(
         "Input method",
         INPUT_MODES,
@@ -46,11 +46,13 @@ def _input_section(title: str, key: str) -> Any:
         key=f"{key}_mode",
     )
     if mode == "Upload file":
-        return st.file_uploader(
+        uploaded = st.file_uploader(
             f"Upload the {title.lower()} (.pdf, .txt, .md, .py)",
             type=UPLOAD_TYPES,
             key=f"{key}_file",
         )
+        st.caption("Text-based PDFs only — if your PDF is scanned, switch to Paste text.")
+        return uploaded
     return st.text_area(
         f"Paste the {title.lower()} text",
         key=f"{key}_text",
@@ -66,10 +68,17 @@ def _to_text(value: Any, parse_module: Any) -> str:
     return parse_module.extract_text(value)
 
 
-def _run_check(brief: Any, submission: Any) -> None:
-    """Validate inputs, then run extraction and the check, storing the report."""
+def _clear_report() -> None:
+    """Dismiss whatever report is shown, live or demo."""
     st.session_state.pop(REPORT_KEY, None)
     st.session_state.pop(SOURCE_KEY, None)
+
+
+def _run_check(brief: Any, submission: Any) -> None:
+    """Validate inputs, then run extraction and the check, storing the report."""
+    # Clear first, so a failed validation or error never leaves a stale report
+    # (including a demo report) on screen.
+    _clear_report()
 
     problems = []
     if not _has_content(brief):
@@ -93,11 +102,13 @@ def _run_check(brief: Any, submission: Any) -> None:
 
     with st.status("Starting check...", expanded=True) as status:
         try:
-            status.update(label="Extracting requirements...")
+            uploads_present = not isinstance(brief, str) or not isinstance(submission, str)
+            if uploads_present:
+                status.update(label="Reading uploaded files...")
             brief_text = _to_text(brief, parse)
             submission_text = _to_text(submission, parse)
 
-            status.update(label="Checking submission against requirements...")
+            status.update(label="Extracting rubric criteria and checking submission...")
             report = pipeline.run(brief_text, submission_text)
         except ValueError as exc:
             # parse and pipeline raise readable ValueError messages by contract.
@@ -120,8 +131,7 @@ def _run_check(brief: Any, submission: Any) -> None:
 
 def _load_demo() -> None:
     """Load the cached sample report. Needs no API key and never calls the pipeline."""
-    st.session_state.pop(REPORT_KEY, None)
-    st.session_state.pop(SOURCE_KEY, None)
+    _clear_report()
 
     if not SAMPLE_PATH.is_file():
         st.info(
@@ -143,7 +153,7 @@ def _load_demo() -> None:
 def main() -> None:
     st.set_page_config(page_title="RubricGuard", layout="centered")
 
-    st.title("RubricGuard")
+    st.title("RubricGuard", anchor=False)
     st.markdown(
         "Check how well a student submission covers the requirements in an "
         "assignment brief. This shows **requirement coverage, not a final grade**."
@@ -171,7 +181,12 @@ def main() -> None:
     report = st.session_state.get(REPORT_KEY)
     if report is not None:
         if st.session_state.get(SOURCE_KEY) == "demo":
-            st.caption("Showing the cached demo report. No API key is needed.")
+            st.info("Viewing cached demo report — no API key needed.")
+        st.button(
+            "Clear report",
+            key="clear_report_button",
+            on_click=_clear_report,
+        )
         render_report(report)
 
 
