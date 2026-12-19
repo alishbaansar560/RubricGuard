@@ -938,3 +938,45 @@ def test_runtime_error_still_shows_generic_message_with_llm_module(monkeypatch):
     errors = _all_error_text(at)
     assert any("Something went wrong while checking" in e for e in errors)
     assert "sk-LEAK-999" not in _all_text(at)
+
+
+def test_requirement_and_evidence_markdown_is_escaped_for_display_only():
+    import json as json_mod
+
+    from schemas import Criterion, Rubric, Verdict
+
+    text = '__name__ == "__main__" uses *args and **kwargs'
+    quote = 'if __name__ == "__main__": run($x$)'
+    report = Report(
+        rubric=Rubric(
+            title="Escape check",
+            criteria=[Criterion(id="m1", text=text, category="technical", priority="must")],
+        ),
+        verdicts=[Verdict(criterion_id="m1", status="partial", evidence=quote,
+                          evidence_verified=True, reason="Partly there.", fix=None)],
+        met=0, partial=1, missing=0,
+    )
+
+    at = AppTest.from_string(_script_for(report)).run()
+    assert not at.exception
+
+    # Expander label: Markdown characters are escaped, so nothing turns bold.
+    label = at.expander[0].label
+    assert r'\_\_name\_\_ == "\_\_main\_\_"' in label
+    assert r'\*args and \*\*kwargs' in label
+
+    # Evidence blockquote is escaped too.
+    quote_md = [m.value for m in at.markdown if m.value.startswith("> ")][0]
+    assert r'\_\_name\_\_' in quote_md and r'\$x\$' in quote_md
+
+    # Fix row is raw HTML: the literal text shows, with no tags and no backslashes.
+    row = [m.value for m in at.markdown if 'class="rg-fix' in m.value][0]
+    assert '__name__ == &quot;__main__&quot; uses *args and **kwargs' in row
+    assert "<strong>" not in row and "\\_" not in row
+
+    # The Markdown checklist is escaped for viewers; JSON and CSV keep raw text.
+    assert r'\_\_name\_\_' in report_to_markdown(report)
+    assert json_mod.loads(report_to_json(report))["rubric"]["criteria"][0]["text"] == text
+    rows = list(csv.DictReader(io.StringIO(report_to_csv(report))))
+    assert rows[0]["requirement"] == text
+    assert rows[0]["evidence"] == quote

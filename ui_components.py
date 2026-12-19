@@ -10,6 +10,7 @@ import csv
 import hashlib
 import html
 import io
+import re
 from collections.abc import Callable
 
 import streamlit as st
@@ -171,9 +172,20 @@ def _one_line(text: str) -> str:
     return " ".join(text.split())
 
 
+# ASCII punctuation that Markdown or Streamlit can read as syntax. A backslash
+# before one of these renders the character itself. "|" is left out on purpose:
+# table cells escape it separately in _md_cell.
+_MARKDOWN_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!~$<>&])")
+
+
+def _escape_markdown(text: str) -> str:
+    """Escape text so Markdown shows it literally: __x__ stays underscores, not bold."""
+    return _MARKDOWN_SPECIAL.sub(r"\\\1", text)
+
+
 def _md_cell(text: str) -> str:
     """Make text safe inside a Markdown table cell."""
-    return _one_line(text).replace("|", "\\|")
+    return _escape_markdown(_one_line(text)).replace("|", "\\|")
 
 
 def _fix_text(verdict: Verdict) -> str:
@@ -203,7 +215,7 @@ def report_to_markdown(report: Report) -> str:
     if fixes:
         for criterion, verdict in fixes:
             lines.append(
-                f"- [ ] [{PRIORITY_STYLE[criterion.priority][1]}] {_one_line(criterion.text)} "
+                f"- [ ] [{PRIORITY_STYLE[criterion.priority][1]}] {_escape_markdown(_one_line(criterion.text))} "
                 f"({verdict.status.capitalize()}, {criterion.id}): {_fix_text(verdict)}"
             )
     else:
@@ -278,7 +290,7 @@ def _matches_filter(verdict: Verdict, choice: str) -> bool:
 def _render_verification(verdict: Verdict) -> None:
     """Show the evidence quote and its verification state."""
     if verdict.evidence:
-        st.markdown("> " + verdict.evidence.replace("\n", "\n> "))
+        st.markdown("> " + _escape_markdown(verdict.evidence).replace("\n", "\n> "))
 
     if verdict.evidence_verified and verdict.evidence:
         st.markdown(
@@ -304,7 +316,7 @@ def _render_criterion(criterion: Criterion, verdict: Verdict, expand_all: bool) 
     _, priority_text = PRIORITY_STYLE.get(criterion.priority, ("gray", criterion.priority.upper()))
     badge = "  ⚠ unverified evidence" if unverified else ""
     label = (
-        f"{icon} {criterion.id} · [{priority_text}] {criterion.text} · "
+        f"{icon} {criterion.id} · [{priority_text}] {_escape_markdown(criterion.text)} · "
         f"{criterion.category.capitalize()}{badge}"
     )
 
