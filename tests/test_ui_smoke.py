@@ -22,12 +22,16 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from schemas import Report  # noqa: E402
+import app as app_module  # noqa: E402
+from schemas import Report, Verdict  # noqa: E402
 from ui_components import (  # noqa: E402
     CSV_COLUMNS,
+    category_summary,
     coverage,
+    is_unverified_evidence,
     report_to_csv,
     report_to_json,
+    report_to_markdown,
     sort_fixes,
 )
 
@@ -147,9 +151,9 @@ def test_render_report_renders_without_crashing():
 def test_render_report_flags_unverified_evidence():
     at = AppTest.from_string(_script_render_report()).run()
     assert not at.exception
-    warnings = [w.value for w in at.warning]
-    # c2 (partial), c5 (met) and c6 (missing) are not verified
-    assert sum("NOT verified" in w for w in warnings) >= 2
+    texts = [m.value for m in at.markdown]
+    # c2 (partial) and c5 (met) have unverified quotes; c6 has no quote at all.
+    assert sum("Evidence NOT verified" in t for t in texts) == 2
     assert any("⚠ unverified" in e.label for e in at.expander)
 
 
@@ -222,19 +226,28 @@ def test_expander_labels_carry_priority_tags():
     assert "[NICE]" in _expander_for(at, "c3").label
 
 
-def test_prioritized_fixes_are_numbered_with_coloured_tags():
+def test_prioritized_fixes_are_numbered_with_semantic_pills():
     at = AppTest.from_string(_script_for(make_report())).run()
-    fix_blocks = [m.value for m in at.markdown if m.value.startswith("1. ")]
-    assert len(fix_blocks) == 1
-    block = fix_blocks[0]
+    rows = [m.value for m in at.markdown if 'class="rg-fix' in m.value]
+    assert len(rows) == 5
     # Sorted order from sort_fixes: c6 (must missing), c4 (must partial), c7, c2, c3.
-    assert block.index("Cites at least three sources") < block.index("Handles empty input")
-    assert "\n\n2. " in block and "\n\n5. " in block
-    assert ":red-background[MUST]" in block
-    assert ":orange-background[SHOULD]" in block
-    assert ":blue-background[NICE]" in block
-    assert ":red-background[Missing]" in block
-    assert ":orange-background[Partial]" in block
+    titles = [re.search(r'rg-fix-title">([^<]*)<', row).group(1) for row in rows]
+    assert titles == [
+        "Cites at least three sources",
+        "Handles empty input",
+        "Includes a conclusion",
+        "Uses the required headings",
+        "Adds unit tests",
+    ]
+    assert 'rg-pill-must">MUST<' in rows[0]
+    assert 'rg-pill-missing">Missing<' in rows[0]
+    assert 'rg-pill-partial">Partial<' in rows[1]
+    assert 'rg-pill-nice">NICE<' in rows[4]
+    assert 'rg-fix-num">1.<' in rows[0] and 'rg-fix-num">5.<' in rows[4]
+    # Each row has its checkbox inline, so there is one per fix.
+    assert len(at.checkbox) == 5
+    # Streamlit's coloured-background markdown badges are gone.
+    assert not any(":red-background[" in m.value or ":orange-background[" in m.value for m in at.markdown)
 
 
 def test_requirement_filter_narrows_the_list():
@@ -303,13 +316,13 @@ def test_demo_banner_is_info_and_clear_report_dismisses_it(tmp_path, monkeypatch
 
     at = AppTest.from_file(APP_PATH).run()
     at.button(key="demo_button").click().run()
-    assert any("Viewing cached demo report — no API key needed." in i.value for i in at.info)
+    assert any("Viewing cached demo report — no API key needed." in m.value for m in at.markdown)
     assert len(at.metric) == 3
 
     at.button(key="clear_report_button").click().run()
     assert not at.exception
     assert len(at.metric) == 0
-    assert not any("demo report" in i.value for i in at.info)
+    assert not any("demo report" in m.value for m in at.markdown)
 
 
 def test_clear_report_button_absent_without_report(tmp_path, monkeypatch):
@@ -336,7 +349,7 @@ def test_failed_validation_clears_stale_demo_report(tmp_path, monkeypatch):
     assert not at.exception
     assert any("assignment brief" in e for e in _all_error_text(at))
     assert len(at.metric) == 0
-    assert not any("demo report" in i.value for i in at.info)
+    assert not any("demo report" in m.value for m in at.markdown)
 
 
 def test_pipeline_error_clears_stale_demo_report(tmp_path, monkeypatch):
@@ -449,3 +462,390 @@ def test_pasted_text_skips_extraction_and_uploads_use_parse(monkeypatch):
     upload = object()
     assert app_module._to_text(upload, parse_mod) == "extracted"
     assert calls == [upload]
+
+
+# ------------------------------------------------------ theme and header
+
+def _css_text(at: AppTest) -> str:
+    return "\n".join(m.value for m in at.markdown if "<style>" in m.value)
+
+
+def test_default_theme_is_light():
+    at = AppTest.from_file(APP_PATH).run()
+    assert not at.exception
+    assert at.session_state["theme_mode"] == "Light"
+    css = _css_text(at)
+    assert "--rg-bg: #FFFFFF" in css
+    assert "--rg-primary: #2563EB" in css
+    assert "prefers-color-scheme" not in css
+
+
+def test_switching_theme_to_dark_and_system():
+    at = AppTest.from_file(APP_PATH).run()
+
+    at.button(key="theme_dark").click().run()
+    assert not at.exception
+    assert at.session_state["theme_mode"] == "Dark"
+    dark_css = _css_text(at)
+    assert "--rg-bg: #0F172A" in dark_css
+    assert "--rg-bg: #FFFFFF" not in dark_css
+
+    at.button(key="theme_system").click().run()
+    assert not at.exception
+    assert at.session_state["theme_mode"] == "System"
+    system_css = _css_text(at)
+    # Light variables are the default; Dark applies inside prefers-color-scheme.
+    assert "--rg-bg: #FFFFFF" in system_css
+    assert "@media (prefers-color-scheme: dark)" in system_css
+    assert system_css.index("prefers-color-scheme") < system_css.index("--rg-bg: #0F172A")
+
+
+def test_theme_css_hides_deploy_button_and_styles_primary_button():
+    css = app_module._theme_css("Light")
+    assert "stAppDeployButton" in css and "display: none" in css
+    assert ".st-key-check_button button" in css
+    assert "max-width: 980px" in css
+
+
+def test_header_shows_title_subtitle_and_coverage_pill():
+    at = AppTest.from_file(APP_PATH).run()
+    text = _all_text(at)
+    assert "RubricGuard" in text
+    assert "Requirement coverage — not a final grade" in text
+    assert at.session_state["theme_mode"] == "Light"
+
+
+# ------------------------------------------------- inputs and explainer
+
+def test_upload_helper_caption_is_shown_by_default():
+    at = AppTest.from_file(APP_PATH).run()
+    expected = (
+        "Supported: .pdf (text-based only), .txt, .md, .py — "
+        "for scanned PDFs, switch to Paste text."
+    )
+    assert any(c.value == expected for c in at.caption)
+
+
+def test_verification_explainer_is_collapsed_and_present():
+    at = AppTest.from_file(APP_PATH).run()
+    explainer = [e for e in at.expander if e.label == "How RubricGuard verifies quotes"]
+    assert len(explainer) == 1
+    assert explainer[0].proto.expanded is False
+
+
+def test_text_stats_wording():
+    assert app_module.text_stats("") == "0 words · 0 characters"
+    assert app_module.text_stats("one two three") == "3 words · 13 characters"
+    assert app_module.text_stats("x") == "1 word · 1 character"
+
+
+def test_paste_mode_shows_live_word_and_character_counts(monkeypatch):
+    _clear_api_keys(monkeypatch)
+    _install_fakes(monkeypatch, lambda b, s: make_report())
+
+    at = AppTest.from_file(APP_PATH).run()
+    at.radio(key="brief_mode").set_value("Paste text").run()
+    at.radio(key="submission_mode").set_value("Paste text").run()
+    at.text_area(key="brief_text").set_value("one two three").run()
+    assert not at.exception
+    assert any(c.value == "3 words · 13 characters" for c in at.caption)
+    assert any(c.value == "0 words · 0 characters" for c in at.caption)
+
+
+# ------------------------------------------------- unverified logic
+
+def _verdict(status: str, evidence: str | None, verified: bool) -> Verdict:
+    return Verdict(
+        criterion_id="x", status=status, evidence=evidence,
+        evidence_verified=verified, reason="r", fix=None,
+    )
+
+
+def test_is_unverified_evidence_cases():
+    # Unverified met and partial verdicts count.
+    assert is_unverified_evidence(_verdict("met", "quote", False)) is True
+    assert is_unverified_evidence(_verdict("partial", "quote", False)) is True
+    # A downgraded missing verdict with a quote counts.
+    assert is_unverified_evidence(_verdict("missing", "quoted text", False)) is True
+    # Normal missing verdicts, with no quote or a blank one, do not count.
+    assert is_unverified_evidence(_verdict("missing", None, False)) is False
+    assert is_unverified_evidence(_verdict("missing", "   ", False)) is False
+    # Verified quotes never count.
+    assert is_unverified_evidence(_verdict("met", "quote", True)) is False
+
+
+def test_downgraded_missing_with_quote_is_counted_in_banner():
+    report = make_report()
+    verdicts = [
+        v.model_copy(update={"evidence": "Cited: Smith 2020"}) if v.criterion_id == "c6" else v
+        for v in report.verdicts
+    ]
+    report = report.model_copy(update={"verdicts": verdicts})
+    at = AppTest.from_string(_script_for(report)).run()
+    assert not at.exception
+    banners = [w.value for w in at.warning if "unverified evidence" in w.value]
+    assert len(banners) == 1
+    assert banners[0].startswith("3 requirements have unverified evidence")
+
+
+def test_filter_options_show_exact_counts():
+    at = AppTest.from_string(_script_for(make_report())).run()
+    options = list(at.radio(key="requirement_filter").options)
+    assert options == ["All (7)", "Missing (3)", "Partial (2)", "Met (2)", "Unverified (2)"]
+
+
+def test_expand_all_toggle_opens_every_requirement():
+    at = AppTest.from_string(_script_for(make_report())).run()
+    assert _expander_for(at, "c3").proto.expanded is False
+    at.toggle(key="expand_all_requirements").set_value(True).run()
+    assert len(at.expander) == 7
+    assert all(e.proto.expanded for e in at.expander)
+
+
+def test_metric_cards_show_sublabels_and_coverage_bar():
+    at = AppTest.from_string(_script_for(make_report())).run()
+    captions = [c.value for c in at.caption]
+    assert "2 of 7 met" in captions
+    assert "2 of 7 partial" in captions
+    assert "3 of 7 missing" in captions
+    assert any("Requirement coverage: 43%" in p.proto.text for p in at.get("progress"))
+
+
+# ------------------------------------------------- category summary
+
+def test_category_summary_counts():
+    summary = category_summary(make_report())
+    # content: c1 met, c6 missing, c7 has no verdict (missing) -> 1 of 3
+    # format: c2 partial -> 0 of 1; technical: c3 missing, c4 partial -> 0 of 2
+    # submission: c5 met -> 1 of 1
+    assert summary == {
+        "content": (1, 3),
+        "format": (0, 1),
+        "technical": (0, 2),
+        "submission": (1, 1),
+    }
+
+
+def test_category_strip_is_rendered():
+    at = AppTest.from_string(_script_for(make_report())).run()
+    strips = [m.value for m in at.markdown if "met" in m.value and "**Content:**" in m.value]
+    assert len(strips) == 1
+    assert "**Content:** 1/3 met" in strips[0]
+    assert "**Format:** 0/1 met" in strips[0]
+
+
+# ------------------------------------------------- markdown checklist
+
+def test_report_to_markdown_format_and_checklist_items():
+    md = report_to_markdown(make_report())
+    lines = md.splitlines()
+    assert lines[0] == "# RubricGuard checklist: Sample assignment"
+    assert "Requirement coverage, not a final grade." in md
+    assert "- Met: 2 of 7" in md
+    assert "- Partial: 2 of 7" in md
+    assert "- Missing: 3 of 7" in md
+    assert "- Requirement coverage: 43%" in md
+    checklist = [line for line in lines if line.startswith("- [ ] ")]
+    assert len(checklist) == 5
+    # Same order as the prioritized fixes on screen.
+    assert checklist[0].startswith("- [ ] [MUST] Cites at least three sources")
+    assert checklist[1].startswith("- [ ] [MUST] Handles empty input")
+    assert "Add three citations." in checklist[0]
+    assert "| c3 | NICE | Technical | Missing | No | Adds unit tests |" in md
+    assert md.endswith("\n")
+
+
+def test_report_to_markdown_with_nothing_outstanding_and_escaped_cells():
+    from schemas import Criterion, Rubric
+
+    criterion = Criterion(id="z1", text="Has A | B", category="format", priority="should")
+    report = Report(
+        rubric=Rubric(title="  ", criteria=[criterion]),
+        verdicts=[_verdict("met", "ok", True).model_copy(update={"criterion_id": "z1"})],
+        met=1, partial=0, missing=0,
+    )
+    md = report_to_markdown(report)
+    assert "# RubricGuard checklist: Requirement coverage" in md
+    assert "Nothing outstanding: every requirement is fully met." in md
+    assert "- [ ]" not in md
+    assert "Has A \\| B" in md
+
+
+# ------------------------------------------- interactive fix checklist
+
+def _progress_texts(at: AppTest) -> list[str]:
+    return [p.proto.text for p in at.get("progress")]
+
+
+def _run_pasted_check(monkeypatch) -> AppTest:
+    _clear_api_keys(monkeypatch)
+    _install_fakes(monkeypatch, lambda b, s: make_report())
+    at = AppTest.from_file(APP_PATH).run()
+    _set_pasted(at, "brief", "submission")
+    at.button(key="check_button").click().run()
+    assert not at.exception
+    return at
+
+
+def test_fix_checklist_tracks_state_and_progress(monkeypatch):
+    at = _run_pasted_check(monkeypatch)
+    assert len(at.checkbox) == 5
+    assert all(cb.value is False for cb in at.checkbox)
+    assert any("0 of 5 fixes addressed" in t for t in _progress_texts(at))
+
+    at.checkbox[0].check().run()
+    assert at.checkbox[0].value is True
+    assert any("1 of 5 fixes addressed" in t for t in _progress_texts(at))
+
+    at.checkbox[1].check().run()
+    assert any("2 of 5 fixes addressed" in t for t in _progress_texts(at))
+
+    at.checkbox[0].uncheck().run()
+    assert any("1 of 5 fixes addressed" in t for t in _progress_texts(at))
+
+
+def test_clear_report_resets_fix_checkboxes(monkeypatch):
+    at = _run_pasted_check(monkeypatch)
+    at.checkbox[0].check().run()
+    assert at.checkbox[0].value is True
+
+    at.button(key="clear_report_button").click().run()
+    assert not at.exception
+    assert len(at.checkbox) == 0
+    assert not [k for k in at.session_state if str(k).startswith("fix_")]
+
+    # Running the same check again starts with every fix unchecked.
+    at.button(key="check_button").click().run()
+    assert len(at.checkbox) == 5
+    assert all(cb.value is False for cb in at.checkbox)
+
+
+def test_download_checklist_button_sits_beside_json_and_csv(monkeypatch):
+    at = _run_pasted_check(monkeypatch)
+    labels = [b.proto.label for b in at.get("download_button")]
+    assert labels == ["Download JSON", "Download CSV", "Download Checklist (.md)"]
+
+
+def test_brand_title_is_explicit_html_block():
+    at = AppTest.from_file(APP_PATH).run()
+    assert any('<div class="rg-brand-title">RubricGuard</div>' in m.value for m in at.markdown)
+
+
+def test_theme_pills_are_buttons_and_active_pill_is_royal_blue():
+    at = AppTest.from_file(APP_PATH).run()
+    labels = [b.proto.label for b in at.button if b.key in ("theme_light", "theme_dark", "theme_system")]
+    assert labels == ["☀️ Light", "🌙 Dark", "💻 System"]
+
+    css = _css_text(at)
+    assert ".st-key-theme_light button { background-color: var(--rg-primary) !important;" in css
+
+    at.button(key="theme_system").click().run()
+    css = _css_text(at)
+    assert ".st-key-theme_system button { background-color: var(--rg-primary) !important;" in css
+    assert ".st-key-theme_light button { background-color: var(--rg-primary)" not in css
+
+
+def test_mobile_rules_are_scoped_inside_640px_media_query():
+    css = app_module._theme_css("Light")
+    marker = "@media (max-width: 640px)"
+    assert css.count(marker) == 1
+    before, mobile = css.split(marker, 1)
+    # Desktop rules stay outside the media query.
+    assert "max-width: 980px" in before
+    assert "max-width: 980px" not in mobile
+    assert '[data-testid="stHeader"] { display: none' not in before
+    # Mobile rules cover the switcher, metric row, fix rows and padding.
+    assert '[data-testid="stHeader"] { display: none !important; }' in mobile
+    assert "st-key-rg_header" in mobile
+    assert 'content: "☀️"' in mobile and 'content: "💻"' in mobile
+    assert "font-size: 0 !important" in mobile
+    assert 'has(.st-key-metric_met)' in mobile
+    assert '[class*="st-key-fixrow_"]' in mobile
+    assert "padding-top: 1.25rem !important" in mobile
+
+
+def test_export_buttons_have_download_icons_and_keep_their_labels(monkeypatch):
+    at = _run_pasted_check(monkeypatch)
+    buttons = at.get("download_button")
+    assert [b.proto.label for b in buttons] == [
+        "Download JSON", "Download CSV", "Download Checklist (.md)",
+    ]
+    assert all(b.proto.icon == ":material/download:" for b in buttons)
+
+
+def test_mobile_export_grid_and_right_aligned_theme_row_are_scoped():
+    css = app_module._theme_css("Light")
+    before, mobile = css.split("@media (max-width: 640px)", 1)
+    # Desktop has no export grid or right-aligned theme row rules.
+    assert "st-key-export_row" not in before
+    assert "justify-content: flex-end" not in before
+    # Mobile 2 + 1 grid: the first two columns share a row, the third is full width.
+    assert '[data-testid="stColumn"]:nth-child(3)' in mobile
+    assert "calc(50% - 0.25rem)" in mobile
+    assert "st-key-export_row" in mobile
+    # The theme row is right-aligned with space above it, so the divider stays clear.
+    assert "justify-content: flex-end !important" in mobile
+    assert "margin-top: 0.6rem !important" in mobile
+
+
+def test_theme_buttons_have_short_help_text():
+    at = AppTest.from_file(APP_PATH).run()
+    helps = {b.key: b.proto.help for b in at.button if b.key and b.key.startswith("theme_")}
+    assert helps == {"theme_light": "Light theme", "theme_dark": "Dark theme", "theme_system": "System theme"}
+
+
+def test_color_scheme_is_set_for_light_and_dark():
+    light = app_module._theme_css("Light")
+    dark = app_module._theme_css("Dark")
+    assert "color-scheme: light" in light and "color-scheme: dark" not in light
+    assert "color-scheme: dark" in dark
+    assert ":root, .stApp" in light
+
+
+def test_banner_html_escapes_text_and_uses_kind_class():
+    from ui_components import banner_html
+
+    html_out = banner_html("warning", "<b>x</b> & y")
+    assert html_out == '<div class="rg-banner rg-banner-warning">&lt;b&gt;x&lt;/b&gt; &amp; y</div>'
+
+
+def test_fix_checkbox_strikes_its_row_when_checked(monkeypatch):
+    at = _run_pasted_check(monkeypatch)
+    row = lambda: [m.value for m in at.markdown if 'class="rg-fix' in m.value][0]
+    assert "rg-fix-done" not in row()
+
+    at.checkbox[0].check().run()
+    assert 'class="rg-fix rg-fix-done"' in row()
+    assert sum('class="rg-fix rg-fix-done"' in m.value for m in at.markdown) == 1
+
+    at.checkbox[0].uncheck().run()
+    assert "rg-fix-done" not in row()
+
+
+def test_control_css_targets_checked_states_and_no_broad_progress_rule():
+    light = app_module._theme_css("Light")
+    # Radio pills, checkboxes and the toggle key off :has(input:checked).
+    assert 'label[data-testid="stRadioOption"]:has(input:checked)' in light
+    assert '[data-testid="stRadio"] [role="radiogroup"]' in light
+    assert '[data-testid="stCheckbox"]:not(:has([role="switch"])):has(input:checked)' in light
+    assert '[data-testid="stCheckbox"]:has([role="switch"]):has(input:checked)' in light
+    # Toggle OFF track is visible in Light mode.
+    assert "--rg-toggle-off: #CBD5E1" in light
+    assert "--rg-toggle-off: #475569" in app_module._theme_css("Dark")
+    # Progress: track on stProgressBarTrack, fill on its child, never on the frame.
+    assert '[data-testid="stProgressBarTrack"] {' in light
+    assert '[data-testid="stProgress"] [data-testid="stProgressBarTrack"] > div' in light
+    assert '[role="progressbar"] > div { background-color: var(--rg-primary)' not in light
+    # Light-mode text area colours.
+    assert "--rg-placeholder: #64748B" in light
+    assert "--rg-input-bg: #FFFFFF" in light
+
+
+def test_expander_body_drops_repeated_status_lines():
+    at = AppTest.from_string(_script_for(make_report())).run()
+    texts = [m.value for m in at.markdown]
+    assert not any(t.startswith("**Status:**") or "**Priority:**" in t for t in texts)
+    assert not any("**Category:**" in t for t in texts)
+    # The semantic pills and the reason are still shown.
+    assert any('rg-pill-unverified">⚠ Unverified evidence<' in t for t in texts)
+    assert any(t.startswith("**Reason:**") for t in texts)
