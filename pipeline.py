@@ -66,7 +66,6 @@ DOWNGRADE_NOTE = (
 _STATUS_RANK = {"missing": 0, "partial": 1, "met": 2}
 _PRIORITY_RANK = {"must": 0, "should": 1, "nice": 2}
 
-
 # --------------------------------------------------------------------------
 # Small helpers
 # --------------------------------------------------------------------------
@@ -77,7 +76,6 @@ def _require_text(text: str | None, label: str) -> None:
             "before running the check."
         )
 
-
 _CHAR_MAP = str.maketrans(
     {
         "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
@@ -85,13 +83,11 @@ _CHAR_MAP = str.maketrans(
     }
 )
 
-
 def _normalise(text: str) -> str:
     """Normalise text for comparison: Unicode-fold, unify quotes/dashes,
     case-fold and collapse all whitespace to single spaces."""
     text = unicodedata.normalize("NFKC", text).translate(_CHAR_MAP)
     return re.sub(r"\s+", " ", text.casefold()).strip()
-
 
 def _quote_is_acceptable(norm_quote: str) -> bool:
     """Reject empty, very short or generic quotes."""
@@ -100,7 +96,6 @@ def _quote_is_acceptable(norm_quote: str) -> bool:
     if len(norm_quote.split()) < MIN_QUOTE_WORDS and len(norm_quote) < MIN_SHORT_QUOTE_CHARS:
         return False
     return norm_quote.strip(" .,:;!?") not in GENERIC_QUOTES
-
 
 def _quote_in_submission(quote: str, norm_submission: str) -> bool:
     """True if the quote appears in the submission (exact after
@@ -114,7 +109,6 @@ def _quote_in_submission(quote: str, norm_submission: str) -> bool:
         return fuzz.partial_ratio(norm_quote, norm_submission) >= FUZZY_THRESHOLD
     return False
 
-
 # --------------------------------------------------------------------------
 # 1. Rubric extraction
 # --------------------------------------------------------------------------
@@ -126,14 +120,12 @@ def _limit_criteria(criteria: list[Criterion]) -> list[Criterion]:
     keep = {id(c) for c in ranked[:MAX_CRITERIA]}
     return [c for c in criteria if id(c) in keep]
 
-
 def _ensure_unique_ids(criteria: list[Criterion]) -> list[Criterion]:
     """Strip IDs; if any is empty or duplicated, renumber all as C1..Cn."""
     ids = [c.id.strip() for c in criteria]
     if all(ids) and len(set(ids)) == len(ids):
         return [c.model_copy(update={"id": i}) for c, i in zip(criteria, ids)]
     return [c.model_copy(update={"id": f"C{n}"}) for n, c in enumerate(criteria, 1)]
-
 
 def extract_rubric(brief_text: str) -> Rubric:
     """Turn the assignment brief into a validated Rubric (5-12 criteria)."""
@@ -168,7 +160,6 @@ def extract_rubric(brief_text: str) -> Rubric:
 
     return rubric.model_copy(update={"criteria": criteria})
 
-
 # --------------------------------------------------------------------------
 # 2. Evaluation
 # --------------------------------------------------------------------------
@@ -190,7 +181,6 @@ def _split_into_chunks(text: str) -> list[str]:
         start = max(end - CHUNK_OVERLAP, start + 1)
     return chunks
 
-
 def _missing_verdict(criterion_id: str) -> Verdict:
     return Verdict(
         criterion_id=criterion_id,
@@ -203,7 +193,6 @@ def _missing_verdict(criterion_id: str) -> Verdict:
         ),
         fix=DEFAULT_FIX,
     )
-
 
 def _align_verdicts(rubric: Rubric, verdicts: list[Verdict]) -> list[Verdict]:
     """Guarantee exactly one verdict per criterion, in rubric order.
@@ -223,12 +212,10 @@ def _align_verdicts(rubric: Rubric, verdicts: list[Verdict]) -> list[Verdict]:
             )
     return [found.get(c.id) or _missing_verdict(c.id) for c in rubric.criteria]
 
-
 def _ids_match(rubric: Rubric, verdicts: list[Verdict]) -> bool:
     return sorted(v.criterion_id.strip().lower() for v in verdicts) == sorted(
         c.id.strip().lower() for c in rubric.criteria
     )
-
 
 def _evaluate_chunk(rubric: Rubric, chunk: str, chunk_info) -> list[Verdict]:
     user = build_evaluation_user_prompt(rubric, chunk, chunk_info)
@@ -248,7 +235,6 @@ def _evaluate_chunk(rubric: Rubric, chunk: str, chunk_info) -> list[Verdict]:
 
     return _align_verdicts(rubric, result.verdicts)
 
-
 def _merge_chunk_verdicts(rubric: Rubric, per_chunk: list[list[Verdict]]) -> list[Verdict]:
     """For each criterion keep the strongest verdict seen across chunks
     (met > partial > missing). Ties keep the earliest chunk."""
@@ -262,7 +248,6 @@ def _merge_chunk_verdicts(rubric: Rubric, per_chunk: list[list[Verdict]]) -> lis
         merged.append(best)
     return merged
 
-
 def evaluate(rubric: Rubric, submission_text: str) -> list[Verdict]:
     """Ask the model for one verdict per criterion (not yet verified)."""
     _require_text(submission_text, "student submission")
@@ -274,7 +259,6 @@ def evaluate(rubric: Rubric, submission_text: str) -> list[Verdict]:
         per_chunk.append(_evaluate_chunk(rubric, chunk, info))
 
     return per_chunk[0] if len(per_chunk) == 1 else _merge_chunk_verdicts(rubric, per_chunk)
-
 
 # --------------------------------------------------------------------------
 # 3. Evidence verification (the key trust rule)
@@ -311,13 +295,74 @@ def _verify_one(v: Verdict, norm_submission: str) -> Verdict:
         }
     )
 
-
 def verify_evidence(verdicts: list[Verdict], submission_text: str) -> list[Verdict]:
     """Check every quote against the ORIGINAL submission, set
     evidence_verified, and downgrade unsupported verdicts."""
     norm_submission = _normalise(submission_text or "")
     return [_verify_one(v, norm_submission) for v in verdicts]
 
+def _apply_word_count_checks(
+    rubric: Rubric,
+    verdicts: list[Verdict],
+    submission_text: str,
+) -> list[Verdict]:
+    """Use Python, not the LLM, to evaluate explicit word-count limits."""
+
+    word_count = len(re.findall(
+        r"\b[\w]+(?:['’-][\w]+)*\b",
+        submission_text
+    ))
+
+    updated = []
+
+    for criterion, verdict in zip(rubric.criteria, verdicts):
+        requirement = criterion.text.lower()
+
+        under_match = re.search(
+            r"\b(?:under|less than|fewer than|below|at most|"
+            r"no more than|maximum(?: of)?)\s*([\d,]+)\s*words?\b",
+            requirement
+        )
+
+        minimum_match = re.search(
+            r"\b(?:at least|minimum(?: of)?|no fewer than|"
+            r"not less than)\s*([\d,]+)\s*words?\b",
+            requirement
+        )
+
+        if under_match:
+            limit = int(under_match.group(1).replace(",", ""))
+            passed = word_count < limit
+        elif minimum_match:
+            limit = int(minimum_match.group(1).replace(",", ""))
+            passed = word_count >= limit
+        else:
+            updated.append(verdict)
+            continue
+
+        status = "met" if passed else "missing"
+
+        reason = (
+            f"Python counted {word_count} words. "
+            f"Requirement: {criterion.text}. "
+            + ("The word-count requirement is satisfied."
+               if passed else "The word-count requirement is not satisfied.")
+        )
+
+        updated.append(
+            verdict.model_copy(
+                update={
+                    "status": status,
+                    "reason": reason,
+                    "fix": None if passed else (
+                        verdict.fix or
+                        f"Adjust the submission to meet the {criterion.text} requirement."
+                    ),
+                }
+            )
+        )
+
+    return updated
 
 # --------------------------------------------------------------------------
 # 4. Report assembly and the full run
@@ -333,7 +378,6 @@ def _build_report(rubric: Rubric, verdicts: list[Verdict]) -> Report:
     _check_invariants(report)
     return report
 
-
 def _check_invariants(report: Report) -> None:
     criterion_ids = [c.id for c in report.rubric.criteria]
     verdict_ids = [v.criterion_id for v in report.verdicts]
@@ -341,7 +385,6 @@ def _check_invariants(report: Report) -> None:
         raise ValueError("Internal check failed: verdicts do not match the criteria.")
     if report.met + report.partial + report.missing != len(criterion_ids):
         raise ValueError("Internal check failed: status counts do not add up.")
-
 
 def run(brief_text: str, submission_text: str) -> Report:
     """Full pipeline: brief -> rubric -> verdicts -> verified verdicts -> Report.
@@ -356,4 +399,7 @@ def run(brief_text: str, submission_text: str) -> Report:
     rubric = extract_rubric(brief_text)
     verdicts = evaluate(rubric, submission_text)
     verdicts = verify_evidence(verdicts, submission_text)
+    verdicts = _apply_word_count_checks(
+        rubric, verdicts, submission_text
+    )
     return _build_report(rubric, verdicts)
