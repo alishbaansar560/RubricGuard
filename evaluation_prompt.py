@@ -46,12 +46,29 @@ only partly satisfied.
 - "missing": there is no sign of the requirement in the submission.
 
 EVIDENCE RULES
-- For "met" and "partial": copy ONE short passage (ideally 8 to 30 words) \
-EXACTLY as it appears in the submission, character for character. Do not \
-paraphrase, correct spelling, change punctuation or join separate parts. \
-Choose a specific passage that shows the requirement, not a generic phrase.
+- For "met" and "partial": copy ONE meaningful passage EXACTLY as it \
+appears in the submission, character for character.
+- Evidence must be a continuous passage from the submission. It must be \
+an exact substring, not a paraphrase or reconstruction.
+- Prefer a complete sentence, ideally 8 to 30 words, that directly \
+supports the criterion.
+- Never shorten a sentence, omit words from its middle, or use ellipses \
+("..." or "…") to represent omitted text.
+- Never correct spelling, change punctuation, rearrange words, or combine \
+separate passages.
+- For tone, writing-style, and document-structure criteria, choose a \
+complete relevant sentence or meaningful passage that provides evidence \
+for the specific criterion.
+- For heading-related criteria, do not quote the heading alone when \
+relevant body text is available. Prefer the heading together with a \
+complete relevant sentence from its section, provided the text can be \
+copied exactly as it appears in the submission.
+- If the heading and sentence are separated in the source, quote the \
+complete relevant sentence alone rather than joining separate passages.
+- If the source contains only a shorter meaningful passage, quote it \
+exactly. Never invent extra words to reach the preferred length.
 - For "missing": set evidence to null.
-- If you cannot find an exact passage to quote, do not use "met"; use \
+- If you cannot find an exact meaningful passage, do not use "met"; use \
 "partial" or "missing" instead.
 - Always set evidence_verified to false. Python sets this field, never you.
 
