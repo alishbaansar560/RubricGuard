@@ -687,7 +687,7 @@ def test_report_to_markdown_with_nothing_outstanding_and_escaped_cells():
         met=1, partial=0, missing=0,
     )
     md = report_to_markdown(report)
-    assert "# RubricGuard checklist: Requirement coverage" in md
+    assert "# RubricGuard checklist: Checklist" in md
     assert "Nothing outstanding: every requirement is fully met." in md
     assert "- [ ]" not in md
     assert "Has A \\| B" in md
