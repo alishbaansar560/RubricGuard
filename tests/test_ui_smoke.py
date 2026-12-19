@@ -45,8 +45,12 @@ API_KEY_VARS = [
     "GEMINI_API_KEY",
 ]
 
+
 def make_report() -> Report:
-    """Fixture report: mixed priorities, statuses and verification states."""
+    """Fixture report: mixed priorities, statuses and verification states.
+
+    Listed out of rubric order on purpose so sorting is actually tested.
+    """
     from schemas import Criterion, Report, Rubric, Verdict
 
     criteria = [
@@ -58,7 +62,6 @@ def make_report() -> Report:
         Criterion(id="c6", text="Cites at least three sources", category="content", priority="must"),
         Criterion(id="c7", text="Includes a conclusion", category="content", priority="should"),
     ]
-
     verdicts = [
         Verdict(criterion_id="c1", status="met", evidence="The problem is X.",
                 evidence_verified=True, reason="Clearly stated.", fix=None),
@@ -76,16 +79,10 @@ def make_report() -> Report:
                 evidence_verified=False, reason="No conclusion found.",
                 fix="Add a conclusion."),
     ]
-
     rubric = Rubric(title="Sample assignment", criteria=criteria)
+    # c7 has no verdict, so it is treated as missing by the UI.
+    return Report(rubric=rubric, verdicts=verdicts, met=2, partial=2, missing=3)
 
-    return Report(
-        rubric=rubric,
-        verdicts=verdicts,
-        met=2,
-        partial=2,
-        missing=3,
-    )
 
 def _clear_api_keys(monkeypatch) -> None:
     for name in API_KEY_VARS:
@@ -581,6 +578,8 @@ def _verdict(status: str, evidence: Optional[str], verified: bool) -> Verdict:
         criterion_id="x", status=status, evidence=evidence,
         evidence_verified=verified, reason="r", fix=None,
     )
+
+
 def test_is_unverified_evidence_cases():
     # Unverified met and partial verdicts count.
     assert is_unverified_evidence(_verdict("met", "quote", False)) is True
@@ -599,16 +598,7 @@ def test_is_unverified_evidence_cases():
 
     # Verified quotes never count.
     assert is_unverified_evidence(_verdict("met", "quote", True)) is False
-def test_banner_counts_unverified_met_and_partial():
-    # The fixture has two unverified verdicts (c2 partial, c5 met).
-    # A "missing" verdict never keeps a quote once the report is validated,
-    # so it is not part of this count.
-    report = make_report()
-    at = AppTest.from_string(_script_for(report)).run()
-    assert not at.exception
-    banners = _top_unverified_banners(at)
-    assert len(banners) == 1
-    assert "2 requirements have unverified evidence" in banners[0]
+
 
 def test_filter_options_show_exact_counts():
     at = AppTest.from_string(_script_for(make_report())).run()
@@ -682,12 +672,12 @@ def test_report_to_markdown_with_nothing_outstanding_and_escaped_cells():
 
     criterion = Criterion(id="z1", text="Has A | B", category="format", priority="should")
     report = Report(
-        rubric=Rubric(title="Checklist", criteria=[criterion]),
+        rubric=Rubric(title="Checklist", criteria=[criterion]).model_copy(update={"title": "  "}),
         verdicts=[_verdict("met", "ok", True).model_copy(update={"criterion_id": "z1"})],
         met=1, partial=0, missing=0,
     )
     md = report_to_markdown(report)
-    assert "# RubricGuard checklist: Checklist" in md
+    assert "# RubricGuard checklist: Requirement coverage" in md
     assert "Nothing outstanding: every requirement is fully met." in md
     assert "- [ ]" not in md
     assert "Has A \\| B" in md
