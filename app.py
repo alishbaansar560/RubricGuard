@@ -893,12 +893,12 @@ def _run_check(brief: Any, submission: Any) -> None:
             report = pipeline.run(brief_text, submission_text)
         except readable_errors as exc:
             # parse, pipeline and llm raise readable messages by contract.
-            status.update(label="Could not check these inputs", state="error")
+            status.update(label="Could not check these inputs", state="error", expanded=True)
             st.error(str(exc))
             return
         except Exception:
             # Keep raw tracebacks and any API details out of the UI.
-            status.update(label="Check failed", state="error")
+            status.update(label="Check failed", state="error", expanded=True)
             st.error(
                 "Something went wrong while checking. Please try again, "
                 "or use the demo."
