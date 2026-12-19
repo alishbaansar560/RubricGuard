@@ -36,7 +36,14 @@ from ui_components import (  # noqa: E402
 )
 
 APP_PATH = str(REPO_ROOT / "app.py")
-API_KEY_VARS = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY"]
+
+API_KEY_VARS = [
+    "GROQ_API_KEY",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "GOOGLE_API_KEY",
+    "GEMINI_API_KEY",
+]
 
 
 def make_report() -> Report:
