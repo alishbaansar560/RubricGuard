@@ -329,12 +329,16 @@ def _render_unverified_banner(report: Report) -> None:
     if count == 0:
         return
     noun = "requirement has" if count == 1 else "requirements have"
-    st.warning(
-        f"{count} {noun} unverified evidence. The quoted text was not found "
-        "verbatim in the submission, so Python verification downgraded "
-        f"{'it' if count == 1 else 'them'}. Check the items marked "
-        "\"unverified\" below before relying on this report.",
-        icon="⚠️",
+    # Our own theme-aware banner, not st.warning, so Light and Dark stay readable.
+    st.markdown(
+        banner_html(
+            "warning",
+            f"⚠️ {count} {noun} unverified evidence. The quoted text was not found "
+            "verbatim in the submission, so Python verification downgraded "
+            f"{'it' if count == 1 else 'them'}. Check the items marked "
+            "\"unverified\" below before relying on this report.",
+        ),
+        unsafe_allow_html=True,
     )
 
 

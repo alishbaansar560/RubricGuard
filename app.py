@@ -61,6 +61,9 @@ LIGHT_PALETTE = {
     "warning-bg": "#FFFBEB",
     "warning-border": "#FCD34D",
     "warning-text": "#78350F",
+    "error-bg": "#FEF2F2",
+    "error-border": "#FCA5A5",
+    "error-text": "#7F1D1D",
     "pill-must-bg": "#FEE2E2",
     "pill-must-text": "#991B1B",
     "pill-should-bg": "#FFEDD5",
@@ -105,6 +108,9 @@ DARK_PALETTE = {
     "warning-bg": "rgba(251, 191, 36, 0.14)",
     "warning-border": "rgba(251, 191, 36, 0.5)",
     "warning-text": "#FDE68A",
+    "error-bg": "rgba(248, 113, 113, 0.14)",
+    "error-border": "rgba(248, 113, 113, 0.5)",
+    "error-text": "#FECACA",
     "pill-must-bg": "rgba(248, 113, 113, 0.2)",
     "pill-must-text": "#FCA5A5",
     "pill-should-bg": "rgba(251, 146, 60, 0.2)",
@@ -438,13 +444,55 @@ textarea::placeholder, [data-testid="stTextArea"] textarea::placeholder {
   color: var(--rg-text) !important;
 }
 
-/* Streamlit alerts (validation errors, the top-level unverified warning). */
-[data-testid="stAlert"] {
+/* Native Streamlit alerts (st.error, st.warning, st.info, st.success). The kind
+   is on stAlertContent<Kind> inside the stAlertContainer box. Explicit colours
+   on the box and its text keep Streamlit's dark theme from bleeding through. */
+[data-testid="stAlertContainer"] {
   background-color: var(--rg-surface) !important;
   border: 1px solid var(--rg-border) !important;
   border-radius: 10px !important;
 }
-[data-testid="stAlert"] p, [data-testid="stAlert"] span, [data-testid="stAlert"] div {
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {
+  background-color: var(--rg-error-bg) !important;
+  border-color: var(--rg-error-border) !important;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {
+  background-color: var(--rg-warning-bg) !important;
+  border-color: var(--rg-warning-border) !important;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {
+  background-color: var(--rg-info-bg) !important;
+  border-color: var(--rg-info-border) !important;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
+  background-color: var(--rg-success-bg) !important;
+  border-color: var(--rg-success-border) !important;
+}
+[data-testid="stAlertContainer"] p,
+[data-testid="stAlertContainer"] li,
+[data-testid="stAlertContainer"] span,
+[data-testid="stAlertContainer"] strong,
+[data-testid="stAlertContainer"] code {
+  color: var(--rg-text) !important;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) p,
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) span {
+  color: var(--rg-error-text) !important;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) p,
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) span {
+  color: var(--rg-warning-text) !important;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) p,
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) span {
+  color: var(--rg-info-text) !important;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) p,
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) span {
+  color: var(--rg-success-text) !important;
+}
+[data-testid="stAlertContainer"] svg {
+  fill: currentColor !important;
   color: var(--rg-text) !important;
 }
 

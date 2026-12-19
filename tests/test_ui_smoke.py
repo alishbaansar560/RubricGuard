@@ -83,6 +83,14 @@ def _all_error_text(at: AppTest) -> list[str]:
     return [e.value for e in at.error]
 
 
+def _top_unverified_banners(at: AppTest) -> list[str]:
+    """Texts of the top-level unverified banner (our HTML warning banner)."""
+    return [
+        m.value for m in at.markdown
+        if "rg-banner-warning" in m.value and "unverified evidence" in m.value
+    ]
+
+
 def _all_text(at: AppTest) -> str:
     parts = [m.value for m in at.markdown] + [c.value for c in at.caption]
     parts += [e.value for e in at.error] + [i.value for i in at.info]
@@ -189,16 +197,17 @@ def _expander_for(at: AppTest, criterion_id: str):
 def test_top_level_unverified_banner_counts_met_and_partial_only():
     at = AppTest.from_string(_script_for(make_report())).run()
     assert not at.exception
-    banners = [w.value for w in at.warning if "unverified evidence" in w.value]
+    banners = _top_unverified_banners(at)
     # c2 (partial) and c5 (met) are unverified; c3/c6/c7 are missing and must not count.
     assert len(banners) == 1
-    assert banners[0].startswith("2 requirements have unverified evidence")
+    assert "2 requirements have unverified evidence" in banners[0]
+    assert 'class="rg-banner rg-banner-warning"' in banners[0]
 
 
 def test_no_top_level_banner_when_all_quotes_verified():
     at = AppTest.from_string(_script_for(_all_verified(make_report()))).run()
     assert not at.exception
-    assert not any("unverified evidence" in w.value for w in at.warning)
+    assert not _top_unverified_banners(at)
     assert not any("⚠ unverified" in e.label for e in at.expander)
 
 
@@ -583,9 +592,9 @@ def test_downgraded_missing_with_quote_is_counted_in_banner():
     report = report.model_copy(update={"verdicts": verdicts})
     at = AppTest.from_string(_script_for(report)).run()
     assert not at.exception
-    banners = [w.value for w in at.warning if "unverified evidence" in w.value]
+    banners = _top_unverified_banners(at)
     assert len(banners) == 1
-    assert banners[0].startswith("3 requirements have unverified evidence")
+    assert "3 requirements have unverified evidence" in banners[0]
 
 
 def test_filter_options_show_exact_counts():
@@ -743,6 +752,24 @@ def test_theme_pills_are_buttons_and_active_pill_is_royal_blue():
     css = _css_text(at)
     assert ".st-key-theme_system button { background-color: var(--rg-primary) !important;" in css
     assert ".st-key-theme_light button { background-color: var(--rg-primary)" not in css
+
+
+def test_native_alerts_have_explicit_colours_in_both_themes():
+    light = app_module._theme_css("Light")
+    dark = app_module._theme_css("Dark")
+    for kind in ("Error", "Warning", "Info", "Success"):
+        assert f'[data-testid="stAlertContent{kind}"]' in light
+    assert "--rg-error-bg: #FEF2F2" in light
+    assert "--rg-error-text: #FECACA" in dark
+    # The alert box and its text are set explicitly, not left to Streamlit.
+    assert '[data-testid="stAlertContainer"] p' in light
+
+
+def test_top_unverified_banner_is_html_not_native_warning():
+    at = AppTest.from_string(_script_for(make_report())).run()
+    assert not at.exception
+    assert len(at.warning) == 0
+    assert len(_top_unverified_banners(at)) == 1
 
 
 def test_mobile_rules_are_scoped_inside_640px_media_query():
