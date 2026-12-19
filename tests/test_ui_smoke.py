@@ -680,12 +680,11 @@ def test_report_to_markdown_with_nothing_outstanding_and_escaped_cells():
     from schemas import Criterion, Rubric
 
     criterion = Criterion(id="z1", text="Has A | B", category="format", priority="should")
-    report = Report(
-     
-        Rubric(title="Checklist", criteria=[criterion]),
-        verdicts=[_verdict("met", "ok", True).model_copy(update={"criterion_id": "z1"})],
-        met=1, partial=0, missing=0,
-    )
+   report = Report(
+    rubric=Rubric(title="Checklist", criteria=[criterion]),
+    verdicts=[_verdict("met", "ok", True).model_copy(update={"criterion_id": "z1"})],
+    met=1, partial=0, missing=0,
+)
     md = report_to_markdown(report)
     assert "# RubricGuard checklist: Requirement coverage" in md
     assert "Nothing outstanding: every requirement is fully met." in md
