@@ -21,7 +21,6 @@ SUPPORTED_EXTENSIONS = (".pdf", ".txt", ".md", ".py")
 MIN_PDF_CHARS = 200  # below this, a PDF is probably scanned / image-only
 MAX_FILE_BYTES = 200 * 1024 * 1024  # 200 MB per file (matches the Streamlit uploader)
 
-
 def extract_text(file) -> str:
     """Return the text of an uploaded PDF, TXT, MD or PY file.
 
@@ -52,15 +51,22 @@ def extract_text(file) -> str:
         )
 
     if extension == ".pdf":
+        if not data.lstrip().startswith(b"%PDF-"):
+            raise ValueError(
+                f"'{filename}' could not be read as a PDF. "
+                "The file does not have a valid PDF signature. "
+                "Please upload a genuine PDF."
+            )
         text = _extract_pdf_text(data, filename)
     else:
         text = _decode_text(data, filename)
 
     if not text.strip():
-        raise ValueError(f"No readable text was found in '{filename}'. Please paste the text instead.")
+        raise ValueError(
+            f"No readable text was found in '{filename}'. "
+            "Please paste the text instead."
+        )
     return text
-
-
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
@@ -69,7 +75,6 @@ def _get_filename(file) -> str:
     if not name or not isinstance(name, str):
         raise ValueError("Could not determine the file name, so the file type is unknown. Please try uploading again.")
     return name
-
 
 def _read_bytes(file) -> bytes:
     try:
@@ -84,7 +89,6 @@ def _read_bytes(file) -> bytes:
         data = data.encode("utf-8")
     return data
 
-
 def _decode_text(data: bytes, filename: str) -> str:
     try:
         # utf-8-sig silently removes a leading byte-order mark if present
@@ -95,7 +99,6 @@ def _decode_text(data: bytes, filename: str) -> str:
             "or paste the text instead."
         ) from None
     return text.replace("\r\n", "\n").replace("\r", "\n")
-
 
 def _extract_pdf_text(data: bytes, filename: str) -> str:
     try:
