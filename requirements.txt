@@ -4,3 +4,4 @@ pypdf
 cryptography
 rapidfuzz
 pytest
+groq
