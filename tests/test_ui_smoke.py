@@ -45,12 +45,8 @@ API_KEY_VARS = [
     "GEMINI_API_KEY",
 ]
 
-
 def make_report() -> Report:
-    """Fixture report: mixed priorities, statuses and verification states.
-
-    Listed out of rubric order on purpose so sorting is actually tested.
-    """
+    """Fixture report: mixed priorities, statuses and verification states."""
     from schemas import Criterion, Report, Rubric, Verdict
 
     criteria = [
@@ -62,7 +58,7 @@ def make_report() -> Report:
         Criterion(id="c6", text="Cites at least three sources", category="content", priority="must"),
         Criterion(id="c7", text="Includes a conclusion", category="content", priority="should"),
     ]
-    
+
     verdicts = [
         Verdict(criterion_id="c1", status="met", evidence="The problem is X.",
                 evidence_verified=True, reason="Clearly stated.", fix=None),
@@ -82,7 +78,14 @@ def make_report() -> Report:
     ]
 
     rubric = Rubric(title="Sample assignment", criteria=criteria)
-    return Report(rubric=rubric, verdicts=verdicts, met=2, partial=2, missing=3)
+
+    return Report(
+        rubric=rubric,
+        verdicts=verdicts,
+        met=2,
+        partial=2,
+        missing=3,
+    )
 
 def _clear_api_keys(monkeypatch) -> None:
     for name in API_KEY_VARS:
