@@ -586,7 +586,8 @@ def test_is_unverified_evidence_cases():
     assert is_unverified_evidence(_verdict("met", "quote", False)) is True
     assert is_unverified_evidence(_verdict("partial", "quote", False)) is True
 
-    # A downgraded missing verdict with a quote counts.
+    # The schema clears quotes on missing verdicts, so build this state
+    # directly: a downgraded missing verdict that still carries a quote.
     downgraded = _verdict("missing", None, False).model_copy(
         update={"evidence": "quoted text"}
     )
@@ -598,29 +599,16 @@ def test_is_unverified_evidence_cases():
 
     # Verified quotes never count.
     assert is_unverified_evidence(_verdict("met", "quote", True)) is False
-
-
-assert is_unverified_evidence(downgraded) is True
-    # Normal missing verdicts, with no quote or a blank one, do not count.
-    assert is_unverified_evidence(_verdict("missing", None, False)) is False
-    assert is_unverified_evidence(_verdict("missing", "   ", False)) is False
-    # Verified quotes never count.
-    assert is_unverified_evidence(_verdict("met", "quote", True)) is False
-
-
-def test_downgraded_missing_with_quote_is_counted_in_banner():
+def test_banner_counts_unverified_met_and_partial():
+    # The fixture has two unverified verdicts (c2 partial, c5 met).
+    # A "missing" verdict never keeps a quote once the report is validated,
+    # so it is not part of this count.
     report = make_report()
-    verdicts = [
-        v.model_copy(update={"evidence": "Cited: Smith 2020"}) if v.criterion_id == "c6" else v
-        for v in report.verdicts
-    ]
-    report = report.model_copy(update={"verdicts": verdicts})
     at = AppTest.from_string(_script_for(report)).run()
     assert not at.exception
     banners = _top_unverified_banners(at)
     assert len(banners) == 1
-    assert "3 requirements have unverified evidence" in banners[0]
-
+    assert "2 requirements have unverified evidence" in banners[0]
 
 def test_filter_options_show_exact_counts():
     at = AppTest.from_string(_script_for(make_report())).run()
