@@ -6,7 +6,7 @@ so these tests do not depend on teammates' LLM code.
 """
 
 from __future__ import annotations
-
+from typing import Optional
 import csv
 import inspect
 import io
@@ -562,8 +562,8 @@ def test_paste_mode_shows_live_word_and_character_counts(monkeypatch):
 
 
 # ------------------------------------------------- unverified logic
+def _verdict(status: str, evidence: Optional[str], verified: bool) -> Verdict:
 
-def _verdict(status: str, evidence: str | None, verified: bool) -> Verdict:
     return Verdict(
         criterion_id="x", status=status, evidence=evidence,
         evidence_verified=verified, reason="r", fix=None,
