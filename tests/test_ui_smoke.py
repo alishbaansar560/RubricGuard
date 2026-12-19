@@ -62,6 +62,7 @@ def make_report() -> Report:
         Criterion(id="c6", text="Cites at least three sources", category="content", priority="must"),
         Criterion(id="c7", text="Includes a conclusion", category="content", priority="should"),
     ]
+    
     verdicts = [
         Verdict(criterion_id="c1", status="met", evidence="The problem is X.",
                 evidence_verified=True, reason="Clearly stated.", fix=None),
@@ -74,17 +75,14 @@ def make_report() -> Report:
         Verdict(criterion_id="c5", status="met", evidence="Submitted 2026-01-10.",
                 evidence_verified=False, reason="Date is present.", fix=None),
         Verdict(criterion_id="c6", status="missing", evidence=None,
-                
                 evidence_verified=False, reason="No citations.", fix="Add three citations."),
         Verdict(criterion_id="c7", status="missing", evidence=None,
-        evidence_verified=False, reason="No conclusion found.",
-        fix="Add a conclusion."),
-       
+                evidence_verified=False, reason="No conclusion found.",
+                fix="Add a conclusion."),
     ]
-    rubric = Rubric(title="Sample assignment", criteria=criteria)
-    # c7 has no verdict, so it is treated as missing by the UI.
-    return Report(rubric=rubric, verdicts=verdicts, met=2, partial=2, missing=3)
 
+    rubric = Rubric(title="Sample assignment", criteria=criteria)
+    return Report(rubric=rubric, verdicts=verdicts, met=2, partial=2, missing=3)
 
 def _clear_api_keys(monkeypatch) -> None:
     for name in API_KEY_VARS:
