@@ -74,10 +74,12 @@ def make_report() -> Report:
         Verdict(criterion_id="c5", status="met", evidence="Submitted 2026-01-10.",
                 evidence_verified=False, reason="Date is present.", fix=None),
         Verdict(criterion_id="c6", status="missing", evidence=None,
+                
                 evidence_verified=False, reason="No citations.", fix="Add three citations."),
         Verdict(criterion_id="c7", status="missing", evidence=None,
         evidence_verified=False, reason="No conclusion found.",
         fix="Add a conclusion."),
+       
     ]
     rubric = Rubric(title="Sample assignment", criteria=criteria)
     # c7 has no verdict, so it is treated as missing by the UI.
