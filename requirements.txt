@@ -1,0 +1,6 @@
+streamlit
+pydantic>=2
+pypdf
+cryptography
+rapidfuzz
+pytest

@@ -1,0 +1,14 @@
+CS-102 Python Lab 4: Student Grade Calculator
+
+Write a Python program that calculates a student's average grade and letter grade.
+Your submission will be marked against the requirements below.
+
+Requirements:
+1. Define a function calculate_average(grades) that returns the mean of a list of numbers.
+2. Define a function letter_grade(average) that returns A for 90 and above, B for 80-89, C for 70-79, D for 60-69 and F below 60.
+3. The program must ask the user to enter grades one at a time until they type "done".
+4. Validate all input: reject non-numeric text and numbers outside the range 0-100, and ask again.
+5. Every function must have a docstring.
+6. Use a main() function and the if __name__ == "__main__" guard.
+7. Print the average to two decimal places and the letter grade.
+8. Submit a README.md that explains how to run the program.
