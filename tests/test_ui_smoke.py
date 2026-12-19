@@ -876,3 +876,52 @@ def test_expander_body_drops_repeated_status_lines():
     # The semantic pills and the reason are still shown.
     assert any('rg-pill-unverified">⚠ Unverified evidence<' in t for t in texts)
     assert any(t.startswith("**Reason:**") for t in texts)
+
+
+def _install_fake_llm(monkeypatch):
+    """Inject a fake llm module that exposes LLMError, as llm.py will."""
+    class LLMError(Exception):
+        pass
+
+    llm_mod = types.ModuleType("llm")
+    llm_mod.LLMError = LLMError
+    monkeypatch.setitem(sys.modules, "llm", llm_mod)
+    return LLMError
+
+
+def test_llm_error_message_is_shown_verbatim(monkeypatch):
+    _clear_api_keys(monkeypatch)
+    LLMError = _install_fake_llm(monkeypatch)
+    message = "GROQ_API_KEY is missing. Please set it in your environment."
+
+    def raise_llm_error(brief, submission):
+        raise LLMError(message)
+
+    _install_fakes(monkeypatch, raise_llm_error)
+    at = AppTest.from_file(APP_PATH).run()
+    _set_pasted(at, "brief", "submission")
+    at.button(key="check_button").click().run()
+
+    assert not at.exception
+    errors = _all_error_text(at)
+    assert any(message in e for e in errors)
+    assert not any("Something went wrong" in e for e in errors)
+    assert "Traceback" not in _all_text(at)
+
+
+def test_runtime_error_still_shows_generic_message_with_llm_module(monkeypatch):
+    _clear_api_keys(monkeypatch)
+    _install_fake_llm(monkeypatch)
+
+    def boom(brief, submission):
+        raise RuntimeError("connection reset by peer, key sk-LEAK-999")
+
+    _install_fakes(monkeypatch, boom)
+    at = AppTest.from_file(APP_PATH).run()
+    _set_pasted(at, "brief", "submission")
+    at.button(key="check_button").click().run()
+
+    assert not at.exception
+    errors = _all_error_text(at)
+    assert any("Something went wrong while checking" in e for e in errors)
+    assert "sk-LEAK-999" not in _all_text(at)

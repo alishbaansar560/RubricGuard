@@ -838,6 +838,20 @@ def _clear_report() -> None:
         del st.session_state[key]
 
 
+def _llm_error_type() -> type[Exception]:
+    """The llm module's LLMError, or a placeholder until llm.py is merged.
+
+    Resolved at check time so the app runs before llm.py exists and catches the
+    real LLMError once it does.
+    """
+    try:
+        from llm import LLMError
+    except ImportError:
+        class LLMError(Exception):
+            pass
+    return LLMError
+
+
 def _run_check(brief: Any, submission: Any) -> None:
     """Validate inputs, then run extraction and the check, storing the report."""
     # Clear first, so a failed validation or error never leaves a stale report
@@ -864,6 +878,9 @@ def _run_check(brief: Any, submission: Any) -> None:
         )
         return
 
+    # Readable errors: ValueError from parse/pipeline, and LLMError from llm.py.
+    readable_errors = (ValueError, _llm_error_type())
+
     with st.status("Starting check...", expanded=True) as status:
         try:
             uploads_present = not isinstance(brief, str) or not isinstance(submission, str)
@@ -874,8 +891,8 @@ def _run_check(brief: Any, submission: Any) -> None:
 
             status.update(label="Extracting rubric criteria and checking submission...")
             report = pipeline.run(brief_text, submission_text)
-        except ValueError as exc:
-            # parse and pipeline raise readable ValueError messages by contract.
+        except readable_errors as exc:
+            # parse, pipeline and llm raise readable messages by contract.
             status.update(label="Could not check these inputs", state="error")
             st.error(str(exc))
             return
