@@ -202,17 +202,18 @@ def test_long_submission_is_chunked_and_best_verdict_wins(monkeypatch):
 
 
 # --------------------------- rubric extraction ----------------------------
-def test_duplicate_criterion_ids_are_renumbered(monkeypatch):
-    dup = Rubric(title="t", criteria=[
-        Criterion(id="C1", text="a", category="content"),
-        Criterion(id="C1", text="b", category="format"),
-        Criterion(id="", text="c", category="technical"),
-        Criterion(id="C4", text="d", category="submission"),
-        Criterion(id="C5", text="e", category="content"),
-    ])
-    install_fake_llm(monkeypatch, rubric=dup, verdicts=[])
-    out = pipeline.extract_rubric("some brief")
-    assert [c.id for c in out.criteria] == ["C1", "C2", "C3", "C4", "C5"]
+def test_duplicate_criterion_ids_are_rejected():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="Criterion IDs must be unique"):
+        Rubric(title="t", criteria=[
+            Criterion(id="C1", text="a", category="content"),
+            Criterion(id="C1", text="b", category="format"),
+            Criterion(id="C1", text="c", category="technical"),
+            Criterion(id="C4", text="d", category="submission"),
+            Criterion(id="C5", text="e", category="content"),
+        ])
+
 
 
 def test_more_than_twelve_criteria_are_trimmed_by_priority():
