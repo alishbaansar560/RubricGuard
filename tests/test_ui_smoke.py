@@ -588,7 +588,11 @@ def test_is_unverified_evidence_cases():
     assert is_unverified_evidence(_verdict("met", "quote", False)) is True
     assert is_unverified_evidence(_verdict("partial", "quote", False)) is True
     # A downgraded missing verdict with a quote counts.
-    assert is_unverified_evidence(_verdict("missing", "quoted text", False)) is True
+
+    downgraded = _verdict("missing", None, False).model_copy(
+    update={"evidence": "quoted text"}
+)
+assert is_unverified_evidence(downgraded) is True
     # Normal missing verdicts, with no quote or a blank one, do not count.
     assert is_unverified_evidence(_verdict("missing", None, False)) is False
     assert is_unverified_evidence(_verdict("missing", "   ", False)) is False
